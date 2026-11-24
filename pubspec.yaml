@@ -1,0 +1,19 @@
+name: cineseat
+description: CineSeat - ung dung dat ve xem phim voi so do ghe tuong tac ve bang Canvas (bai thi giua ky).
+publish_to: "none"
+version: 0.3.0+3
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
