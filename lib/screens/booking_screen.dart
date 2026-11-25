@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../controllers/map_view_controller.dart';
 import '../controllers/seating_controller.dart';
 import '../data/mock_showtime.dart';
 import '../layout/seat_layout.dart';
 import '../painters/seat_map_painter.dart';
 import '../theme/cinema_palette.dart';
 import '../widgets/cine_header.dart';
+import '../widgets/interactive_seat_map.dart';
 import '../widgets/movie_info_card.dart';
+import '../widgets/reset_view_button.dart';
 import '../widgets/seat_legend.dart';
-import '../widgets/seat_map_view.dart';
 import '../widgets/selection_summary_bar.dart';
 
 class BookingScreen extends StatefulWidget {
@@ -18,28 +20,33 @@ class BookingScreen extends StatefulWidget {
   State<BookingScreen> createState() => _BookingScreenState();
 }
 
-class _BookingScreenState extends State<BookingScreen> {
-  // TẠM THỜI (Milestone 3): chọn sẵn để xem trạng thái Selected. Xóa ở M5.
-  static const _previewSelection = ['F07', 'F08', 'K07', 'K08', 'C09'];
-
-  // Controller, layout và painter sống trong State: tạo một lần, không bị
-  // tạo lại khi build() chạy hoặc khi xoay màn hình.
-  late final SeatingController _controller;
+class _BookingScreenState extends State<BookingScreen>
+    with SingleTickerProviderStateMixin {
+  // Controller, layout, painter sống trong State: tạo một lần, không bị tạo
+  // lại khi build() chạy hoặc khi xoay màn hình -> ghế đã chọn và góc nhìn được giữ.
+  late final SeatingController _seating;
   late final SeatLayout _layout;
+  late final MapViewController _view;
   late final SeatMapPainter _painter;
 
   @override
   void initState() {
     super.initState();
-    _controller = SeatingController()..applyPreviewSelection(_previewSelection);
-    _layout = SeatLayout.build(_controller.seats);
-    _painter = SeatMapPainter(layout: _layout, controller: _controller);
+    _seating = SeatingController();
+    _layout = SeatLayout.build(_seating.seats);
+    _view = MapViewController(worldSize: _layout.worldSize, vsync: this);
+    _painter = SeatMapPainter(
+      layout: _layout,
+      controller: _seating,
+      viewController: _view,
+    );
   }
 
   @override
   void dispose() {
     _painter.dispose();
-    _controller.dispose();
+    _view.dispose();
+    _seating.dispose();
     super.dispose();
   }
 
@@ -56,7 +63,23 @@ class _BookingScreenState extends State<BookingScreen> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(19),
-        child: SeatMapView(painter: _painter),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveSeatMap(
+                painter: _painter,
+                layout: _layout,
+                seating: _seating,
+                view: _view,
+              ),
+            ),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: ResetViewButton(onPressed: _view.resetView),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -82,7 +105,7 @@ class _BookingScreenState extends State<BookingScreen> {
         ),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: SelectionSummaryBar(controller: _controller),
+          child: SelectionSummaryBar(controller: _seating),
         ),
       ],
     );
@@ -116,7 +139,7 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: SelectionSummaryBar(controller: _controller),
+                child: SelectionSummaryBar(controller: _seating),
               ),
             ],
           ),

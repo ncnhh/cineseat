@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:cineseat/controllers/map_view_controller.dart';
 import 'package:cineseat/controllers/seating_controller.dart';
 import 'package:cineseat/layout/seat_layout.dart';
 import 'package:cineseat/painters/seat_map_painter.dart';
@@ -8,49 +9,67 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  int paintOnce(SeatMapPainter painter, ui.Size size) {
+  late SeatingController seating;
+  late SeatLayout layout;
+  late MapViewController view;
+  late SeatMapPainter painter;
+
+  setUp(() {
+    seating = SeatingController();
+    layout = SeatLayout.build(seating.seats);
+    view = MapViewController(
+        worldSize: layout.worldSize, vsync: const TestVSync());
+    painter = SeatMapPainter(
+        layout: layout, controller: seating, viewController: view);
+  });
+  tearDown(() {
+    painter.dispose();
+    view.dispose();
+    seating.dispose();
+  });
+
+  int paintAt(ui.Size size) {
+    view.updateViewport(size);
     final recorder = ui.PictureRecorder();
     painter.paint(ui.Canvas(recorder), size);
     recorder.endRecording().dispose();
     return painter.lastPaintedSeatCount;
   }
 
-  test('Canvas vẽ đúng 180 ghế (dọc và ngang)', () {
-    final controller = SeatingController();
-    final layout = SeatLayout.build(controller.seats);
-    final painter = SeatMapPainter(layout: layout, controller: controller);
+  test('góc nhìn mặc định: vẽ đủ 180 ghế trên một Canvas (dọc)', () {
+    expect(paintAt(const ui.Size(390, 600)), 180);
+  });
 
-    expect(paintOnce(painter, const ui.Size(390, 600)), 180);
-    expect(paintOnce(painter, const ui.Size(520, 366)), 180);
-
-    painter.dispose();
-    controller.dispose();
+  test('góc nhìn mặc định: vẽ đủ 180 ghế sau khi xoay ngang', () {
+    paintAt(const ui.Size(390, 600));
+    expect(paintAt(const ui.Size(520, 366)), 180);
   });
 
   test('vẫn vẽ đủ 180 ghế khi có ghế Selected', () {
-    final controller = SeatingController()
-      ..applyPreviewSelection(['F07', 'F08', 'K07', 'K08']);
-    final layout = SeatLayout.build(controller.seats);
-    final painter = SeatMapPainter(layout: layout, controller: controller);
-    expect(paintOnce(painter, const ui.Size(390, 600)), 180);
-    painter.dispose();
-    controller.dispose();
+    seating.toggleSeat(seating.seats.indexWhere((s) => s.id == 'F07'));
+    seating.toggleSeat(seating.seats.indexWhere((s) => s.id == 'K07'));
+    expect(paintAt(const ui.Size(390, 600)), 180);
   });
 
-  test('shouldRepaint chỉ true khi đổi layout hoặc controller', () {
-    final controller = SeatingController();
-    final layout = SeatLayout.build(controller.seats);
-    final a = SeatMapPainter(layout: layout, controller: controller);
-    final same = SeatMapPainter(layout: layout, controller: controller);
+  test('zoom tối đa: chỉ vẽ ghế đang nhìn thấy (bỏ ghế ngoài màn hình)', () {
+    paintAt(const ui.Size(390, 600));
+    view.zoomAt(const ui.Offset(10, 10), 1000);
+    expect(view.transform.scale, view.maxScale);
+    final n = paintAt(const ui.Size(390, 600));
+    expect(n, inInclusiveRange(1, 179));
+  });
+
+  test('shouldRepaint chỉ true khi đổi layout / controller', () {
+    final same = SeatMapPainter(
+        layout: layout, controller: seating, viewController: view);
     final other = SeatMapPainter(
-      layout: SeatLayout.build(controller.seats),
-      controller: controller,
+      layout: SeatLayout.build(seating.seats),
+      controller: seating,
+      viewController: view,
     );
-    expect(a.shouldRepaint(same), isFalse);
-    expect(a.shouldRepaint(other), isTrue);
-    for (final p in [a, same, other]) {
-      p.dispose();
-    }
-    controller.dispose();
+    expect(painter.shouldRepaint(same), isFalse);
+    expect(painter.shouldRepaint(other), isTrue);
+    same.dispose();
+    other.dispose();
   });
 }

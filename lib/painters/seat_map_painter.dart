@@ -1,39 +1,42 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
+import '../controllers/map_view_controller.dart';
 import '../controllers/seating_controller.dart';
 import '../layout/seat_layout.dart';
 import '../models/seat.dart';
 import '../theme/cinema_palette.dart';
-import '../utils/view_fit.dart';
 import 'seat_renderer.dart';
 import 'seat_shape.dart';
 
 /// Vẽ toàn bộ phòng chiếu (màn hình, lối đi, nhãn, 180 ghế) trên MỘT Canvas.
 ///
-/// - Chỉ ĐỌC dữ liệu từ [SeatingController] và hình học từ [SeatLayout];
-///   không chứa logic đặt vé.
-/// - Painter được tạo MỘT lần (ở State), repaint tự động khi controller notify.
-/// - Paint, Path, RRect, TextPainter đều tạo sẵn; paint() không tạo đối tượng nặng.
+/// - Chỉ ĐỌC: dữ liệu ghế từ [SeatingController], góc nhìn từ [MapViewController],
+///   hình học từ [SeatLayout]. Không chứa logic đặt vé.
+/// - Tự repaint khi một trong hai controller notify.
+/// - Paint/Path/RRect/TextPainter tạo sẵn; ghế nằm ngoài màn hình được bỏ qua.
 class SeatMapPainter extends CustomPainter {
   SeatMapPainter({
     required this.layout,
     required this.controller,
+    required this.viewController,
     SeatRenderer? renderer,
   })  : assert(controller.seats.length == layout.seatRects.length),
         _renderer = renderer ?? SeatRenderer(),
         _shapes = _buildShapes(layout, controller.seats),
-        super(repaint: controller) {
+        super(repaint: Listenable.merge([controller, viewController])) {
     _buildDecor();
   }
 
   final SeatLayout layout;
   final SeatingController controller;
+  final MapViewController viewController;
   final SeatRenderer _renderer;
   final List<SeatShape> _shapes;
 
   int _lastPaintedSeatCount = 0;
 
-  /// Số ghế đã vẽ ở lần paint gần nhất (dùng để kiểm thử: phải bằng 180).
+  /// Số ghế thực sự được vẽ ở lần paint gần nhất (đã bỏ ghế ngoài màn hình).
+  /// Ở góc nhìn mặc định phải bằng 180.
   int get lastPaintedSeatCount => _lastPaintedSeatCount;
 
   late final Path _screenPath;
@@ -161,14 +164,18 @@ class SeatMapPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
 
-    final fit = ViewFit.contain(viewport: size, world: layout.worldSize);
+    final t = viewController.transform;
+    // Vùng world đang nhìn thấy (nới thêm 1 ô để ghế sát mép không bị cắt sớm).
+    final visible =
+        t.visibleWorldRect(size).inflate(layout.config.seatSize);
+
     canvas.save();
-    canvas.translate(fit.offset.dx, fit.offset.dy);
-    canvas.scale(fit.scale);
+    canvas.translate(t.offset.dx, t.offset.dy);
+    canvas.scale(t.scale);
 
     _paintScreen(canvas);
     _paintStructure(canvas);
-    _paintSeats(canvas);
+    _paintSeats(canvas, visible);
 
     canvas.restore();
   }
@@ -211,10 +218,11 @@ class SeatMapPainter extends CustomPainter {
     }
   }
 
-  void _paintSeats(Canvas canvas) {
+  void _paintSeats(Canvas canvas, Rect visibleWorld) {
     final seats = controller.seats;
     var count = 0;
     for (var i = 0; i < seats.length; i++) {
+      if (!visibleWorld.overlaps(layout.seatRects[i])) continue;
       final seat = seats[i];
       _renderer.draw(canvas, _shapes[i], seat.type, seat.status);
       count++;
@@ -224,5 +232,7 @@ class SeatMapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SeatMapPainter oldDelegate) =>
-      oldDelegate.layout != layout || oldDelegate.controller != controller;
+      oldDelegate.layout != layout ||
+      oldDelegate.controller != controller ||
+      oldDelegate.viewController != viewController;
 }
