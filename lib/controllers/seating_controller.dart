@@ -5,16 +5,18 @@ import '../data/ticket_prices.dart';
 import '../models/seat.dart';
 import '../models/seat_status.dart';
 
-/// Nguồn dữ liệu duy nhất cho Canvas, Bottom Sheet và Filter (các milestone sau).
-/// Ở Milestone 3 chỉ giữ danh sách ghế + vài getter; logic chọn/bỏ chọn
-/// đầy đủ sẽ làm ở Milestone 5.
+/// Nguồn dữ liệu duy nhất cho Canvas, thanh tóm tắt (và Bottom Sheet, Filter
+/// ở các milestone sau). Không phụ thuộc lớp vẽ.
 class SeatingController extends ChangeNotifier {
   SeatingController({List<Seat>? seats})
-      : _seats = List<Seat>.unmodifiable(seats ?? MockSeatData.generateSeats());
+      : _seats = List<Seat>.unmodifiable(seats ?? MockSeatData.generateSeats()) {
+    _pairIndex = _buildPairIndex(_seats);
+  }
 
   List<Seat> _seats;
+  late final Map<String, List<int>> _pairIndex;
 
-  /// Danh sách bất biến; mỗi lần đổi trạng thái sẽ tạo danh sách mới.
+  /// Danh sách bất biến; mỗi lần đổi trạng thái tạo danh sách mới.
   List<Seat> get seats => _seats;
 
   List<Seat> get selectedSeats => _seats
@@ -24,18 +26,36 @@ class SeatingController extends ChangeNotifier {
   int get totalPrice =>
       selectedSeats.fold(0, (sum, s) => sum + TicketPrices.of(s.type));
 
-  /// TẠM THỜI (Milestone 3): chọn sẵn vài ghế để xem trạng thái Selected trên
-  /// Canvas. Chỉ ghế đang Available mới được chọn. Sẽ xóa ở Milestone 5.
-  void applyPreviewSelection(Iterable<String> ids) {
-    final wanted = ids.toSet();
-    var changed = false;
-    _seats = List<Seat>.unmodifiable(_seats.map((s) {
-      if (wanted.contains(s.id) && s.status == SeatStatus.available) {
-        changed = true;
-        return s.copyWith(status: SeatStatus.selected);
-      }
-      return s;
-    }));
-    if (changed) notifyListeners();
+  static Map<String, List<int>> _buildPairIndex(List<Seat> seats) {
+    final map = <String, List<int>>{};
+    for (var i = 0; i < seats.length; i++) {
+      final id = seats[i].pairId;
+      if (id != null) map.putIfAbsent(id, () => []).add(i);
+    }
+    return map;
+  }
+
+  /// Chọn / bỏ chọn ghế theo chỉ số. Ghế Couple chọn hoặc bỏ cả cặp (atomic).
+  /// Trả về false (và không đổi gì) nếu ghế đã đặt/bị khóa hoặc chỉ số sai.
+  bool toggleSeat(int index) {
+    if (index < 0 || index >= _seats.length) return false;
+    final seat = _seats[index];
+    if (!seat.status.isInteractive) return false;
+
+    final members = seat.pairId == null
+        ? <int>[index]
+        : (_pairIndex[seat.pairId] ?? <int>[index]);
+    if (members.any((i) => !_seats[i].status.isInteractive)) return false;
+
+    final target = seat.status == SeatStatus.selected
+        ? SeatStatus.available
+        : SeatStatus.selected;
+    final changing = members.toSet();
+    _seats = List<Seat>.unmodifiable([
+      for (var i = 0; i < _seats.length; i++)
+        changing.contains(i) ? _seats[i].copyWith(status: target) : _seats[i],
+    ]);
+    notifyListeners();
+    return true;
   }
 }
