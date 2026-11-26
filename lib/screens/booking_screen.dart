@@ -11,7 +11,8 @@ import '../widgets/interactive_seat_map.dart';
 import '../widgets/movie_info_card.dart';
 import '../widgets/reset_view_button.dart';
 import '../widgets/seat_legend.dart';
-import '../widgets/selection_summary_bar.dart';
+import '../models/selection_item.dart';
+import '../widgets/selection_sheet.dart';
 
 class BookingScreen extends StatefulWidget {
   const BookingScreen({super.key});
@@ -29,11 +30,15 @@ class _BookingScreenState extends State<BookingScreen>
   late final MapViewController _view;
   late final SeatMapPainter _painter;
 
+  // Cờ mở/đóng Bottom Sheet nằm ở State của màn hình để xoay màn hình không làm mất.
+  final ValueNotifier<bool> _sheetExpanded = ValueNotifier<bool>(false);
+
   @override
   void initState() {
     super.initState();
     _seating = SeatingController();
     _layout = SeatLayout.build(_seating.seats);
+    _seating.addListener(_collapseWhenEmpty);
     _view = MapViewController(worldSize: _layout.worldSize, vsync: this);
     _painter = SeatMapPainter(
       layout: _layout,
@@ -44,11 +49,33 @@ class _BookingScreenState extends State<BookingScreen>
 
   @override
   void dispose() {
+    _seating.removeListener(_collapseWhenEmpty);
+    _sheetExpanded.dispose();
     _painter.dispose();
     _view.dispose();
     _seating.dispose();
     super.dispose();
   }
+
+  void _collapseWhenEmpty() {
+    if (_seating.selectedSeats.isEmpty) _sheetExpanded.value = false;
+  }
+
+  /// Chạm một mục trong Bottom Sheet: thu gọn sheet và đưa ghế vào giữa khung nhìn.
+  void _locate(SelectionItem item) {
+    _sheetExpanded.value = false;
+    var rect = _layout.rectAt(item.indexes.first);
+    for (final i in item.indexes.skip(1)) {
+      rect = rect.expandToInclude(_layout.rectAt(i));
+    }
+    _view.focusOn(rect);
+  }
+
+  Widget _sheet() => SelectionSheet(
+        controller: _seating,
+        expanded: _sheetExpanded,
+        onLocate: _locate,
+      );
 
   Widget _canvasCard() {
     return DecoratedBox(
@@ -85,6 +112,20 @@ class _BookingScreenState extends State<BookingScreen>
   }
 
   Widget _portrait() {
+    return Stack(
+      children: [
+        _portraitColumn(),
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: _sheet(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _portraitColumn() {
     return Column(
       children: [
         const CineHeader(),
@@ -103,10 +144,8 @@ class _BookingScreenState extends State<BookingScreen>
           padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: SeatLegend(),
         ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: SelectionSummaryBar(controller: _seating),
-        ),
+        // Chừa chỗ cố định cho sheet thu gọn: Canvas không đổi kích thước khi chọn ghế.
+        const SizedBox(height: SelectionSheet.collapsedHeight + 32),
       ],
     );
   }
@@ -122,7 +161,8 @@ class _BookingScreenState extends State<BookingScreen>
         ),
         SizedBox(
           width: 300,
-          child: Column(
+          child: Stack(children: [
+          Column(
             children: [
               const CineHeader(),
               const Expanded(
@@ -137,12 +177,16 @@ class _BookingScreenState extends State<BookingScreen>
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: SelectionSummaryBar(controller: _seating),
-              ),
+              const SizedBox(height: SelectionSheet.collapsedHeight + 24),
             ],
           ),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: _sheet(),
+            ),
+          ),
+        ]),
         ),
       ],
     );

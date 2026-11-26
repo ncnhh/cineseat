@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/animation.dart';
@@ -128,6 +129,17 @@ class MapViewController extends ChangeNotifier {
     _animation
       ..duration = duration
       ..forward(from: 0);
+  }
+
+  /// Đưa [worldRect] vào giữa khung nhìn bằng animation. Chỉ phóng to thêm nếu
+  /// đang nhìn quá xa; không bao giờ thu nhỏ lại. Không đụng tới ghế đã chọn.
+  void focusOn(Rect worldRect, {double zoomFactor = 2.5}) {
+    if (_viewport.isEmpty) return;
+    final s = _clampScale(math.max(_transform.scale, _fitScale * zoomFactor));
+    animateTo(ViewTransform(
+      scale: s,
+      offset: _viewport.center(Offset.zero) - worldRect.center * s,
+    ));
   }
 
   /// Chỉ đặt lại góc nhìn; không đụng tới ghế đã chọn hay bộ lọc.
