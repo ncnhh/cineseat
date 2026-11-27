@@ -45,3 +45,23 @@
 - **Hạn chế đã biết:** AI không chạy được Flutter nên chưa tự kiểm tra; pinch bằng 2 ngón
   chưa thử trên thiết bị cảm ứng thật (chỉ thử bằng chuột/trackpad trên Chrome).
 - **Kết quả kiểm tra thực tế (máy cá nhân):** `flutter analyze`: 13 issues mức info (12 cảnh báo `material.dart` deprecated + 1 import thừa, import thừa đã xóa sau đó), không có error hay warning. `flutter test`: 68 test pass. Thử tay trên Chrome bằng chuột/trackpad: chạm chọn/bỏ chọn, ghế Couple chọn theo cặp, kéo, lăn chuột để zoom, Reset View đều chạy đúng. Chưa thử pinch bằng cảm ứng thật và chưa chạy trên emulator hoặc thiết bị Android/iOS.
+
+### Kết quả kiểm tra thực tế (bổ sung test hit-test, 27/11/2026)
+- **Nhiệm vụ giao:** viết test hit-test cho cả 180 ghế qua gesture thật (`test/hit_test_sweep_test.dart`).
+- **Lỗi của AI:** lần đầu file test không biên dịch (nhầm `Size` với `Offset`); sau đó 4 test fail vì dùng lại tọa độ chạm cũ khi khung Canvas đổi kích thước sau lần chọn đầu tiên, và 1 test fail vì điểm chạm bỏ chọn nằm ngoài khung.
+- **Cách kiểm tra/điều chỉnh:** tôi chạy `flutter test`, dán log lỗi cho AI, AI sửa test (tính lại tọa độ trước mỗi lần chạm). Kết quả cuối: 75 test pass.
+
+## Milestone 5a: Expandable Bottom Sheet
+- **AI sử dụng:** Claude (viết code và test).
+- **Nhiệm vụ giao:** Bottom Sheet thu gọn/mở rộng, danh sách mục chọn (Couple gộp 1 dòng), xóa từng mục, chạm để định vị ghế, đồng bộ hai chiều với Canvas, giữ trạng thái khi xoay màn hình.
+- **Code do AI sinh:** `lib/models/selection_item.dart`, `lib/widgets/selection_sheet.dart`; sửa `seating_controller.dart`, `map_view_controller.dart` (`focusOn`), `booking_screen.dart`; `test/selection_items_test.dart`, `test/selection_sheet_test.dart`. Xóa `selection_summary_bar.dart` (thay bằng sheet).
+- **Lỗi của AI:** header cao 68px trong khung có viền 1px nên tràn 2px; chữ "N ghế đã chọn" bị xuống dòng ở panel ngang 300px (tràn 19px). Hai lỗi làm 20 test fail cùng lúc (cả test cũ vì chúng kiểm tra "không lỗi layout").
+- **Cách kiểm tra/điều chỉnh:** đọc log `RenderFlex overflowed`, nhờ AI sửa (giảm chiều cao 2px, ép chữ một dòng). Kết quả: 85 test pass. Đã commit `080eadf`.
+- **Hạn chế:** chạm một mục chỉ trượt/phóng tới ghế, chưa viền nổi bật ghế đó.
+
+## Milestone 5b: Bộ lọc và tìm kiếm
+- **AI sử dụng:** Claude (viết code và test).
+- **Nhiệm vụ giao:** tìm theo mã ghế, lọc theo loại ghế/trạng thái, làm mờ ghế không khớp, chip điều kiện + xóa lọc, thông báo không có kết quả, ghế đang chọn bị mờ vẫn giữ nguyên, Reset View không xóa bộ lọc.
+- **Code do AI sinh:** `lib/models/seat_filter.dart`, `lib/widgets/seat_filter_bar.dart`, `lib/widgets/active_filter_banner.dart`; sửa `seating_controller.dart`, `seat_map_painter.dart`, `map_view_controller.dart` (`showRect`), `booking_screen.dart`; `test/seat_filter_test.dart`, `test/filter_widget_test.dart`.
+- **Quyết định thiết kế:** ghế Couple khớp theo cặp; ghế mờ không chọn thêm được nhưng ghế đang chọn bị mờ vẫn bỏ chọn được; chip điều kiện đặt chồng lên Canvas để không làm Canvas đổi kích thước.
+- **Kết quả kiểm tra thực tế:** `flutter analyze` không có error (chỉ cảnh báo info); `flutter test`: 109 test pass.
