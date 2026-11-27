@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/mock_seat_data.dart';
 import '../data/ticket_prices.dart';
 import '../models/seat.dart';
+import '../models/seat_filter.dart';
 import '../models/selection_item.dart';
 import '../models/seat_status.dart';
 
@@ -12,10 +13,17 @@ class SeatingController extends ChangeNotifier {
   SeatingController({List<Seat>? seats})
       : _seats = List<Seat>.unmodifiable(seats ?? MockSeatData.generateSeats()) {
     _pairIndex = _buildPairIndex(_seats);
+    _recomputeMatch();
   }
 
   List<Seat> _seats;
   late final Map<String, List<int>> _pairIndex;
+
+  SeatFilter _filter = SeatFilter.none;
+
+  /// _match[i] = ghế i khớp bộ lọc. Ghế Couple khớp theo CẶP (một ghế khớp thì
+  /// cả cặp khớp) để chọn/bỏ chọn cặp luôn nhất quán.
+  late List<bool> _match;
 
   /// Danh sách bất biến; mỗi lần đổi trạng thái tạo danh sách mới.
   List<Seat> get seats => _seats;
@@ -26,6 +34,42 @@ class SeatingController extends ChangeNotifier {
 
   int get totalPrice =>
       selectedSeats.fold(0, (sum, s) => sum + TicketPrices.of(s.type));
+
+  // ---- Bộ lọc / tìm kiếm ----
+
+  SeatFilter get filter => _filter;
+  bool get isFiltering => _filter.isActive;
+
+  /// Ghế [index] có khớp bộ lọc hiện tại không (không lọc -> luôn true).
+  bool isMatch(int index) => _match[index];
+
+  int get matchCount => _match.where((m) => m).length;
+
+  List<int> get matchIndexes => [
+        for (var i = 0; i < _match.length; i++)
+          if (_match[i]) i,
+      ];
+
+  /// Đặt điều kiện lọc. KHÔNG đổi trạng thái chọn của bất kỳ ghế nào.
+  void setFilter(SeatFilter filter) {
+    if (filter == _filter) return;
+    _filter = filter;
+    _recomputeMatch();
+    notifyListeners();
+  }
+
+  void clearFilter() => setFilter(SeatFilter.none);
+
+  void _recomputeMatch() {
+    final raw = <bool>[for (final s in _seats) _filter.matches(s)];
+    for (final members in _pairIndex.values) {
+      final any = members.any((i) => raw[i]);
+      for (final i in members) {
+        raw[i] = any;
+      }
+    }
+    _match = raw;
+  }
 
   /// Danh sách mục đã chọn cho Bottom Sheet. Cặp Couple gộp thành 1 mục.
   List<SelectionItem> get selectionItems {
@@ -71,6 +115,9 @@ class SeatingController extends ChangeNotifier {
     if (index < 0 || index >= _seats.length) return false;
     final seat = _seats[index];
     if (!seat.status.isInteractive) return false;
+    // Ghế bị làm mờ (không khớp bộ lọc) không chọn THÊM được; nhưng ghế đang chọn
+    // dù bị mờ vẫn bỏ chọn được.
+    if (seat.status != SeatStatus.selected && !_match[index]) return false;
 
     final members = seat.pairId == null
         ? <int>[index]
@@ -85,6 +132,7 @@ class SeatingController extends ChangeNotifier {
       for (var i = 0; i < _seats.length; i++)
         changing.contains(i) ? _seats[i].copyWith(status: target) : _seats[i],
     ]);
+    _recomputeMatch();
     notifyListeners();
     return true;
   }

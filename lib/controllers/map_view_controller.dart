@@ -142,6 +142,21 @@ class MapViewController extends ChangeNotifier {
     ));
   }
 
+  /// Đưa cả [worldRect] vào khung nhìn (có đệm), không phóng quá [maxZoomFactor]
+  /// lần mức vừa khít. Dùng khi tìm kiếm: một ghế thì phóng vừa phải, cả hàng
+  /// thì thu về cho vừa hàng.
+  void showRect(Rect worldRect, {double padding = 32, double maxZoomFactor = 3}) {
+    if (_viewport.isEmpty || worldRect.isEmpty) return;
+    final fitW = math.max(1.0, _viewport.width - 2 * padding) / worldRect.width;
+    final fitH =
+        math.max(1.0, _viewport.height - 2 * padding) / worldRect.height;
+    final s = _clampScale(math.min(math.min(fitW, fitH), _fitScale * maxZoomFactor));
+    animateTo(ViewTransform(
+      scale: s,
+      offset: _viewport.center(Offset.zero) - worldRect.center * s,
+    ));
+  }
+
   /// Chỉ đặt lại góc nhìn; không đụng tới ghế đã chọn hay bộ lọc.
   void resetView() => animateTo(defaultTransform);
 

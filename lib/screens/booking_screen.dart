@@ -12,6 +12,8 @@ import '../widgets/movie_info_card.dart';
 import '../widgets/reset_view_button.dart';
 import '../widgets/seat_legend.dart';
 import '../models/selection_item.dart';
+import '../widgets/active_filter_banner.dart';
+import '../widgets/seat_filter_bar.dart';
 import '../widgets/selection_sheet.dart';
 
 class BookingScreen extends StatefulWidget {
@@ -33,6 +35,9 @@ class _BookingScreenState extends State<BookingScreen>
   // Cờ mở/đóng Bottom Sheet nằm ở State của màn hình để xoay màn hình không làm mất.
   final ValueNotifier<bool> _sheetExpanded = ValueNotifier<bool>(false);
 
+  // Ô tìm kiếm cũng nằm ở State: xoay màn hình không làm mất chữ đã gõ.
+  final TextEditingController _searchCtl = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +56,7 @@ class _BookingScreenState extends State<BookingScreen>
   void dispose() {
     _seating.removeListener(_collapseWhenEmpty);
     _sheetExpanded.dispose();
+    _searchCtl.dispose();
     _painter.dispose();
     _view.dispose();
     _seating.dispose();
@@ -70,6 +76,47 @@ class _BookingScreenState extends State<BookingScreen>
     }
     _view.focusOn(rect);
   }
+
+  // ---- Bộ lọc / tìm kiếm ----
+
+  void _onQueryChanged(String q) {
+    _seating.setFilter(_seating.filter.copyWith(query: q));
+    _revealMatches();
+  }
+
+  void _clearQuery() {
+    _searchCtl.clear();
+    _seating.setFilter(_seating.filter.copyWith(query: ''));
+  }
+
+  void _clearAllFilters() {
+    _searchCtl.clear();
+    _seating.clearFilter();
+  }
+
+  /// Tìm theo mã: đưa các ghế khớp vào khung nhìn. Không đụng tới lựa chọn.
+  void _revealMatches() {
+    if (!_seating.filter.hasQuery) return;
+    final idx = _seating.matchIndexes;
+    if (idx.isEmpty) return;
+    var rect = _layout.rectAt(idx.first);
+    for (final i in idx.skip(1)) {
+      rect = rect.expandToInclude(_layout.rectAt(i));
+    }
+    _view.showRect(rect);
+  }
+
+  Widget _filterBar() => SeatFilterBar(
+        seating: _seating,
+        searchController: _searchCtl,
+        onQueryChanged: _onQueryChanged,
+        onClearQuery: _clearQuery,
+        onOpenFilters: () => showSeatFilterSheet(
+          context,
+          seating: _seating,
+          onClearAll: _clearAllFilters,
+        ),
+      );
 
   Widget _sheet() => SelectionSheet(
         controller: _seating,
@@ -98,6 +145,16 @@ class _BookingScreenState extends State<BookingScreen>
                 layout: _layout,
                 seating: _seating,
                 view: _view,
+              ),
+            ),
+            Positioned(
+              top: 8,
+              left: 8,
+              right: 8,
+              child: ActiveFilterBanner(
+                seating: _seating,
+                onClearQuery: _clearQuery,
+                onClearAll: _clearAllFilters,
               ),
             ),
             Positioned(
@@ -134,6 +191,11 @@ class _BookingScreenState extends State<BookingScreen>
           child: MovieInfoCard(showtime: MockShowtime.current),
         ),
         const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: _filterBar(),
+        ),
+        const SizedBox(height: 8),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -165,14 +227,16 @@ class _BookingScreenState extends State<BookingScreen>
           Column(
             children: [
               const CineHeader(),
-              const Expanded(
+              Expanded(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Column(
                     children: [
-                      MovieInfoCard(showtime: MockShowtime.current),
-                      SizedBox(height: 10),
-                      SeatLegend(),
+                      _filterBar(),
+                      const SizedBox(height: 10),
+                      const MovieInfoCard(showtime: MockShowtime.current),
+                      const SizedBox(height: 10),
+                      const SeatLegend(),
                     ],
                   ),
                 ),

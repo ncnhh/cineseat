@@ -4,6 +4,7 @@ import '../controllers/map_view_controller.dart';
 import '../controllers/seating_controller.dart';
 import '../layout/seat_layout.dart';
 import '../models/seat.dart';
+import '../models/seat_status.dart';
 import '../theme/cinema_palette.dart';
 import 'seat_renderer.dart';
 import 'seat_shape.dart';
@@ -34,6 +35,13 @@ class SeatMapPainter extends CustomPainter {
   final List<SeatShape> _shapes;
 
   int _lastPaintedSeatCount = 0;
+
+  /// Viền nổi bật quanh ghế khớp khi đang tìm theo mã.
+  final Paint _highlightPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2
+    ..isAntiAlias = true
+    ..color = CinemaPalette.gold;
 
   /// Số ghế thực sự được vẽ ở lần paint gần nhất (đã bỏ ghế ngoài màn hình).
   /// Ở góc nhìn mặc định phải bằng 180.
@@ -220,11 +228,22 @@ class SeatMapPainter extends CustomPainter {
 
   void _paintSeats(Canvas canvas, Rect visibleWorld) {
     final seats = controller.seats;
+    final filtering = controller.isFiltering;
+    final highlight = controller.filter.hasQuery;
     var count = 0;
     for (var i = 0; i < seats.length; i++) {
       if (!visibleWorld.overlaps(layout.seatRects[i])) continue;
       final seat = seats[i];
-      _renderer.draw(canvas, _shapes[i], seat.type, seat.status);
+      final matched = !filtering || controller.isMatch(i);
+      // Ghế không khớp bị làm mờ; ghế đang chọn mờ nhẹ hơn để vẫn nhận ra.
+      final opacity = matched
+          ? 1.0
+          : (seat.status == SeatStatus.selected ? 0.55 : 0.25);
+      _renderer.draw(canvas, _shapes[i], seat.type, seat.status,
+          opacity: opacity);
+      if (highlight && matched) {
+        canvas.drawRRect(_shapes[i].body.inflate(2.5), _highlightPaint);
+      }
       count++;
     }
     _lastPaintedSeatCount = count;
