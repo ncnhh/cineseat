@@ -1,14 +1,12 @@
 # Nhật ký sử dụng AI Agent
 
-> Ghi đúng thực tế. Sửa lại cho khớp những gì bạn thực sự làm.
-
 ## Milestone 1-2: Khởi tạo project, model, mock data
 - **AI sử dụng:** Claude (viết code), GPT (hỗ trợ viết prompt/định hướng).
 - **Nhiệm vụ giao:** thiết kế cây thư mục, model Seat/SeatType/SeatStatus,
   sinh 180 ghế mock, bảng giá, unit test.
 - **Code do AI sinh:** toàn bộ file trong `lib/models`, `lib/data`, `test/`.
 - **Hạn chế:** AI không chạy được flutter analyze/test; tôi tự chạy.
-- **Cách kiểm tra/điều chỉnh:** (điền kết quả `flutter test` thực tế)
+- **Cách kiểm tra/điều chỉnh:** chạy `flutter test` trên máy cá nhân; test dữ liệu của milestone này pass (xem kết quả 32 test ở Milestone 3).
 
 ## Milestone 3: Canvas, bố cục 180 ghế, BookingScreen
 - **AI sử dụng:** Claude (viết code).
@@ -21,8 +19,7 @@
 - **Hạn chế đã biết:** AI không có Flutter SDK nên chưa chạy analyze/test/emulator;
   `applyPreviewSelection` là code tạm để xem trạng thái Selected (xóa ở M5);
   chưa có Pan/Zoom/hit-testing (M4).
-- **Cách kiểm tra/điều chỉnh:** (điền kết quả `flutter analyze`, `flutter test`,
-  chụp màn hình dọc/ngang thực tế)
+- **Cách kiểm tra/điều chỉnh:** chạy `flutter analyze`, `flutter test` và chụp màn hình dọc/ngang thực tế (kết quả ở mục bên dưới).
 
 ### Kết quả kiểm tra thực tế (Milestone 3, chạy trên máy cá nhân, 25/11/2026)
 - `flutter analyze`: 14 issues, mức info. 13 dòng cảnh báo `package:flutter/material.dart` deprecated (Flutter 3.50.1) và 1 dòng thừa dấu `{}` trong chuỗi ở `money_format.dart`. Không có error, không có warning.

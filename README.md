@@ -208,3 +208,9 @@ khi lập trình, nhằm đảm bảo notebook chạy đúng và ổn định tr
 - **Kiểm tra tính đầy đủ của dataset:** notebook tự động dừng lại bằng
   `RuntimeError` nếu phát hiện số lớp khác 25 hoặc tổng số ảnh nhỏ hơn 9.000
   — đảm bảo không lặp lại sự cố dùng nhầm dataset rút gọn.
+
+## 12. Quyết định thiết kế cần lưu ý
+
+- **Ghế Couple chọn theo cặp (chủ ý):** chọn hoặc bỏ chọn một ghế Couple là chọn hoặc bỏ chọn cả cặp, vì hai ghế là một ghế đôi liền nhau. Đây là hành vi thiết kế, không phải ảnh hưởng ngoài ý muốn lên ghế khác.
+- **K15 và L15** là ghế Standard đơn nằm ở cuối hai hàng Couple, nên lọc "Standard" sẽ sáng cả hai ghế này.
+- **Lọc theo trạng thái "Còn trống" rồi chọn ghế:** ghế vừa chọn không còn "Còn trống" nên bị làm mờ, nhưng vẫn được giữ, vẫn nằm trong Bottom Sheet và vẫn bỏ chọn được.
