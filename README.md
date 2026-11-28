@@ -4,7 +4,7 @@ Bài thi giữa kỳ môn **Phát triển phần mềm cho thiết bị di độ
 
 - Sinh viên: Nguyễn Đắc Nhật, MSSV: `[điền MSSV]`, lớp: `[điền lớp]`
 - Repository: https://github.com/ncnhh/cineseat
-- Video minh họa: `[dán đường dẫn video]`
+- Video minh họa: `https://LINK_CUA_BAN`
 
 ## 1. Mô tả đề tài
 
