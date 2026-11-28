@@ -165,6 +165,6 @@ Một số lỗi của AI được phát hiện qua kiểm thử: file test đ�
 
 ## 11. Hạn chế đã biết
 
-- Chưa kiểm thử Pinch-to-Zoom bằng cảm ứng **thật** trên điện thoại hoặc emulator; hiện đã kiểm thử bằng test mô phỏng hai ngón và bằng chuột/trackpad trên Chrome.
+- Đã chạy thử trên Android emulator (Pixel 10, Android 17, API 37) và build APK debug thành công. Chưa thử Pinch-to-Zoom bằng cảm ứng **thật** trên điện thoại; Pinch được kiểm thử bằng test mô phỏng hai ngón và bằng chuột/trackpad trên Chrome.
 - Cảnh báo `deprecated_member_use` của `package:flutter/material.dart` (mức info) do phiên bản Flutter mới, không phải lỗi.
 - Dữ liệu ghế là giả lập; chưa có luồng thanh toán hay lưu vé.
