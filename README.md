@@ -1,216 +1,170 @@
-# Malware Classification from Binary Images — Malimg Dataset
+# CineSeat: sơ đồ phòng chiếu phim tương tác (Flutter + Canvas)
 
-## Project Overview
+Bài thi giữa kỳ môn **Phát triển phần mềm cho thiết bị di động**, đề tài 2: *Sơ đồ phòng chiếu rạp phim*.
 
-Đây là đồ án Computational Thinking Project với đề tài **"Malware Classification
-from Binary Images"**. Project thực hiện phân loại mã độc (malware) thành 25 họ
-(family) khác nhau, dựa trên biểu diễn ảnh grayscale của các file thực thi độc
-hại — được tạo bằng cách đọc chuỗi byte của file nhị phân và coi mỗi byte là
-một pixel (phương pháp của Nataraj et al., 2011).
+- Sinh viên: Nguyễn Đắc Nhật, MSSV: `[điền MSSV]`, lớp: `[điền lớp]`
+- Repository: https://github.com/ncnhh/cineseat
+- Video minh họa: `[dán đường dẫn video]`
 
-Project triển khai và so sánh 2 mô hình:
+## 1. Mô tả đề tài
 
-1. **CNN Baseline** — kiến trúc CNN tự thiết kế, huấn luyện từ đầu.
-2. **MobileNetV2** — transfer learning từ trọng số pretrained trên ImageNet.
+CineSeat là ứng dụng đặt vé xem phim có màn hình chính là **sơ đồ phòng chiếu tự vẽ trên một Canvas duy nhất** (`CustomPaint` + `CustomPainter`). Người dùng kéo để di chuyển, chụm hai ngón để thu phóng, chạm vào từng ghế để chọn hoặc bỏ chọn, tìm và lọc ghế, xem giỏ vé ở Bottom Sheet. Dữ liệu là dữ liệu giả lập (mock), không dùng API hay cơ sở dữ liệu.
 
-Kiến trúc, pipeline và các quyết định kỹ thuật được thiết kế đầy đủ trong
-Technical Design Document (TDD) của dự án trước khi lập trình.
+- **180 ghế** xếp 12 hàng (A-L) × 15 cột, có lối đi dọc, màn hình chiếu, nhãn hàng và nhãn phân khu.
+- **3 loại ghế:** Standard (hàng A-E, 77 ghế), VIP (hàng F-J, 75 ghế), Couple (hàng K-L, 28 ghế). Ghế Couple xếp thành 14 cặp (cột 1-2, 3-4, ..., 13-14); cột 15 là ghế đơn.
+- **4 trạng thái:** Còn trống, Đang chọn, Đã đặt, Bị khóa. Phân biệt bằng màu, viền, độ đặc, biểu tượng (tick, X, gạch chéo) chứ không chỉ bằng màu.
+- **Giá vé giả lập:** Standard 80.000đ, VIP 120.000đ, Couple 110.000đ mỗi ghế (220.000đ mỗi cặp).
 
-## Dataset
+### Chức năng
 
-- **Tên:** Malimg Dataset (file gốc: `malimg_paper_dataset_imgs.zip`, ~1.18 GB)
-- **Số lượng ảnh:** ~9.339 ảnh
-- **Số lớp:** 25 họ malware (malware families)
-- **Định dạng:** Ảnh grayscale, kích thước không đồng nhất (được resize khi
-  đưa vào model)
-- **Đặc điểm:** Dữ liệu mất cân bằng lớp — một số họ có hàng nghìn mẫu, một số
-  họ chỉ có vài chục mẫu. Notebook xử lý vấn đề này bằng `class_weight` khi
-  huấn luyện.
-- **Nguồn:** Đọc trực tiếp từ **Google Drive cá nhân** (không dùng Kaggle
-  API) — xem hướng dẫn chi tiết ở mục "Google Drive Setup" bên dưới. Notebook
-  tự động kiểm tra và **dừng lại với thông báo lỗi rõ ràng** (`RuntimeError`)
-  nếu phát hiện dataset không đủ 25 lớp hoặc ít hơn 9.000 ảnh — tránh dùng
-  nhầm một bản dataset rút gọn (subset).
+| Nhóm | Chức năng |
+|---|---|
+| Bản đồ | Pan có giới hạn biên; Pinch-to-Zoom đúng tâm hai ngón, có giới hạn tỷ lệ; lăn chuột/trackpad để zoom trên desktop và web |
+| Chọn ghế | Chạm để chọn/bỏ chọn; ghế Couple chọn và bỏ chọn cả cặp; ghế Đã đặt/Bị khóa không chọn được |
+| Legend | Bảng chú thích loại ghế (kèm giá) và trạng thái, dùng chính hàm vẽ của Canvas nên luôn giống nhau |
+| Tìm kiếm | Theo mã ghế: `A01`, `b5`, `H12` (không phân biệt hoa/thường); chỉ một chữ cái (ví dụ `F`) là cả hàng. Sơ đồ tự trượt tới các ghế tìm thấy và viền vàng quanh ghế khớp |
+| Bộ lọc | Theo loại ghế và theo trạng thái. Ghế không khớp bị làm mờ (không bị ẩn) |
+| Kết quả lọc | Chip hiển thị từng điều kiện đang áp dụng (có nút xóa), nút "Xóa tất cả", số ghế phù hợp, thông báo rõ khi không có kết quả |
+| Reset View | Đưa góc nhìn về mặc định bằng animation; **không** xóa bộ lọc hay ghế đã chọn |
+| Bottom Sheet | Thu gọn: số ghế, mã ghế, tổng tiền. Mở rộng: danh sách cuộn được, xóa từng mục, chạm một mục để định vị ghế trên Canvas |
+| Đồng bộ | Canvas, bộ lọc và Bottom Sheet cùng đọc một nguồn dữ liệu; thao tác ở bên nào cũng cập nhật bên kia ngay |
+| Xoay màn hình | Bố cục dọc và ngang; giữ nguyên ghế đã chọn, bộ lọc, chữ đã gõ, mức zoom tương đối và trạng thái mở của Bottom Sheet |
 
-## Requirements
+## 2. Hướng dẫn chạy
 
-Xem chi tiết trong [`requirements.txt`](./requirements.txt). Thành phần
-chính:
-
-- Python ≥ 3.9
-- TensorFlow ≥ 2.15
-- scikit-learn, pandas, numpy, matplotlib, seaborn
-- OpenCV, Pillow
-
-> **Lưu ý:** Nếu chạy trên Google Colab, toàn bộ thư viện trên đã được cài
-> sẵn — không cần cài đặt thêm gì.
-
-## Installation
-
-### Chạy trên Google Colab (khuyến nghị)
-
-Không cần cài đặt gì thêm trên máy cá nhân — xem hướng dẫn ở mục
-**"Google Colab Setup"** bên dưới.
-
-### Chạy local (tùy chọn)
+Yêu cầu: Flutter SDK (Dart >= 3.4).
 
 ```bash
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-jupyter notebook malware_classification_malimg.ipynb
+git clone https://github.com/ncnhh/cineseat.git
+cd cineseat
+flutter pub get
+flutter run                 # chọn thiết bị khi được hỏi
+flutter run -d chrome       # chạy nhanh trên trình duyệt
 ```
 
-Lưu ý: chạy local cần có GPU và cài đặt CUDA/cuDNN phù hợp với phiên bản
-TensorFlow để huấn luyện trong thời gian hợp lý; nếu không có GPU, khuyến nghị
-dùng Google Colab.
+Nếu thiếu các thư mục nền tảng (`android/`, `ios/`), chạy một lần: `flutter create . --platforms=android,ios` (lệnh này không ghi đè `lib/`, `test/`, `pubspec.yaml`).
 
-## Google Drive Setup
+Chạy kiểm thử và phân tích mã:
 
-Dataset được đọc trực tiếp từ Google Drive cá nhân của bạn, theo cấu trúc:
-
-```
-MyDrive/
-└── Malware_Project/
-     ├── source/
-     │    ├── malware_classification_malimg.ipynb
-     │    ├── README.md
-     │    ├── notebooks.txt
-     │    └── requirements.txt
-     │
-     └── dataset/
-          └── malimg_paper_dataset_imgs.zip
+```bash
+flutter analyze
+flutter test
 ```
 
-**Các bước thực hiện:**
+## 3. Kiến trúc mã nguồn
 
-1. Tải file dataset gốc `malimg_paper_dataset_imgs.zip` (nếu chưa có).
-2. Upload file đó lên Google Drive, đúng đường dẫn:
-   `MyDrive/Malware_Project/dataset/malimg_paper_dataset_imgs.zip`
-3. Nếu bạn đặt dataset ở vị trí khác trên Drive, chỉ cần sửa **duy nhất một
-   biến** `ZIP_PATH` ở ô **CONFIG** trong Section 4 của notebook — không có
-   đường dẫn nào khác bị hardcode ở các cell còn lại.
+Dữ liệu, trạng thái và lớp vẽ tách riêng. Lớp vẽ **chỉ đọc**, không chứa nghiệp vụ.
 
-## Google Colab Setup
+```
+lib/
+├── models/        Dữ liệu thuần: Seat, SeatType, SeatStatus, SeatFilter, SelectionItem
+├── data/          Dữ liệu giả lập: sinh 180 ghế, bảng giá, suất chiếu
+├── layout/        SeatLayout: hình học (Rect, world coordinates) của toàn phòng chiếu
+├── utils/         ViewTransform (screen <-> world), SeatHitTester, ViewFit, định dạng tiền
+├── controllers/   SeatingController (dữ liệu ghế + bộ lọc), MapViewController (góc nhìn)
+├── painters/      SeatMapPainter, SeatRenderer, SeatShape: vẽ trên Canvas
+├── widgets/       InteractiveSeatMap (gesture), SelectionSheet, SeatFilterBar,
+│                  ActiveFilterBanner, SeatLegend, ResetViewButton, ...
+├── screens/       BookingScreen: ghép các phần, bố cục dọc/ngang
+└── theme/         Bảng màu và theme dark cinema
+test/              109 test (thuần dữ liệu, controller, painter, widget)
+docs/AI_LOG.md     Nhật ký sử dụng AI chi tiết theo từng milestone
+```
 
-1. Upload file `malware_classification_malimg.ipynb` lên Google Colab
-   (File > Upload notebook), hoặc mở trực tiếp từ link trong `notebooks.txt`.
-2. Vào **Runtime > Change runtime type**, chọn **GPU** (T4 là đủ).
-3. Chạy lần lượt từng cell từ trên xuống bằng **Runtime > Run all**.
-4. Ở **Section 4 (Mount Google Drive)**, notebook sẽ yêu cầu bạn xác nhận
-   quyền truy cập Google Drive qua một cửa sổ popup — bấm **Cho phép**.
-5. Dataset chỉ được giải nén **một lần** — nếu bạn chạy lại notebook trong
-   cùng phiên Colab (chưa Restart runtime), bước giải nén sẽ tự động được bỏ
-   qua để tiết kiệm thời gian.
+Luồng dữ liệu: `gesture -> InteractiveSeatMap -> (MapViewController | SeatingController) -> notifyListeners -> SeatMapPainter.repaint -> Canvas`.
 
-## How to Run
+## 4. Cách tổ chức dữ liệu
 
-Chạy toàn bộ notebook theo thứ tự **Runtime > Run all**. Notebook được chia
-thành 19 section theo đúng TDD:
+- `Seat` chỉ chứa dữ liệu: `id`, `rowLabel`, `number`, `type`, `status`, `pairId`. Không có tọa độ và không có logic.
+- 180 ghế = 180 đối tượng `Seat`, mỗi ghế một ô. Hai ghế của một cặp Couple có cùng `pairId`; chọn một ghế thì chọn cả cặp (atomic).
+- `SeatLayout` tính một lần danh sách `Rect` (world coordinates) của từng ghế, nhãn hàng, nhãn khu, lối đi. Hình học này dùng chung cho vẽ và hit-testing.
+- Danh sách ghế bất biến: mỗi lần đổi trạng thái tạo danh sách mới, ghế cũ không bị sửa tại chỗ.
+- `SelectionItem` là một dòng trong Bottom Sheet (ghế đơn, hoặc cả cặp Couple), nên không bao giờ có mục trùng lặp.
+- Dữ liệu cố định, không random, nên test và video lặp lại được.
 
-| # | Section | Nội dung |
-|---|---|---|
-| 1 | Project Introduction | Giới thiệu bài toán, dataset, mục tiêu |
-| 2 | Import Libraries | Cài đặt & import thư viện, cấu hình đường dẫn |
-| 3 | Random Seed | Cố định seed để tái lập kết quả |
-| 4 | Mount Google Drive & Config | Mount Drive, khai báo `ZIP_PATH` (nơi duy nhất cần sửa nếu đổi vị trí dataset) |
-| 5 | Verify Dataset ZIP | Kiểm tra file zip tồn tại trên Drive, dừng sớm với thông báo rõ ràng nếu thiếu |
-| 6 | Extract Dataset | Giải nén (chỉ 1 lần), tự động dò tìm cấu trúc thư mục |
-| 7 | Dataset Inspection | Validate dữ liệu, thống kê phân phối lớp, xem ảnh mẫu |
-| 8 | Train/Val/Test Split | Chia dữ liệu 70/15/15 (stratified) |
-| 9 | Data Pipeline | Xây dựng `tf.data` pipeline (2 bộ: grayscale & RGB) |
-| 10 | Data Augmentation | Định nghĩa augmentation nhẹ (rotation, zoom) |
-| 11 | CNN Baseline | Xây dựng kiến trúc CNN tự thiết kế |
-| 12 | Compile | Compile CNN Baseline (optimizer, loss, metrics) |
-| 13 | Training | Huấn luyện CNN Baseline (EarlyStopping, ReduceLROnPlateau, ModelCheckpoint) |
-| 14 | Evaluation | Đánh giá CNN Baseline (metrics, confusion matrix) |
-| 15 | MobileNetV2 | Xây dựng model transfer learning |
-| 16 | Transfer Learning | Compile & huấn luyện MobileNetV2 |
-| 17 | Evaluation | Đánh giá MobileNetV2 |
-| 18 | Model Comparison | So sánh 2 mô hình, vẽ learning curve |
-| 19 | Export Results | Đóng gói kết quả, tải về |
+## 5. Công thức chuyển đổi tọa độ
 
-**Thời gian chạy ước tính (Colab GPU T4 free tier):**
-- Mount Drive + giải nén dataset (~1.18 GB, chỉ tốn thời gian ở lần chạy đầu
-  tiên trong phiên, các lần sau tự động bỏ qua): ~5–10 phút
-- Validate + chia train/val/test (~9.339 ảnh): ~3–5 phút
-- Huấn luyện CNN Baseline (tối đa 20 epoch, có EarlyStopping): ~15–25 phút
-- Huấn luyện MobileNetV2 (tối đa 15 epoch, có EarlyStopping): ~15–20 phút
+Toàn bộ phép biến đổi được **tự viết** trong `ViewTransform` (không dùng `InteractiveViewer`, `TransformationController` hay package zoom/pan). Gồm hai số: `scale` và `offset`.
 
-## Output Files
+```
+screen = world * scale + offset
+world  = (screen - offset) / scale
+```
 
-Sau khi chạy xong, notebook sinh ra các file sau (trong thư mục
-`/content/outputs/` trên Colab, và được đóng gói vào `results_for_report.zip`):
+**Zoom quanh tâm hai ngón** (giữ nguyên điểm world đang nằm dưới tâm):
 
-| File | Mô tả |
+```
+w       = screenToWorld(focal)
+offset' = focal - w * newScale
+```
+
+Khi bắt đầu cử chỉ, lưu `ViewTransform` ban đầu và điểm world dưới tiêu điểm. Mỗi lần cập nhật, với `scale` là hệ số tích lũy từ lúc bắt đầu:
+
+```
+s       = clamp(startScale * scale, minScale, maxScale)
+offset  = focalScreenHienTai - worldFocalBanDau * s
+```
+
+Nhờ cùng một công thức nên kéo (pan) và thu phóng (zoom) diễn ra đồng thời, chỉ cần **một** bộ handler `onScaleStart/Update`.
+
+**Giới hạn tỷ lệ:** `minScale` = mức vừa khít toàn sơ đồ; `maxScale` = 4,5 × `minScale`.
+
+**Giới hạn pan:** với mỗi trục, `d = viewport - content` (content = kích thước sơ đồ × scale), `offset` bị kẹp trong `[min(0, d) - slack, max(0, d) + slack]` với `slack = 40`. Sơ đồ lớn hơn khung thì biên chỉ được lấn vào trong tối đa 40px; sơ đồ nhỏ hơn khung thì chỉ được trượt ra ngoài tối đa 40px. Sơ đồ không bao giờ rời hẳn khỏi màn hình.
+
+## 6. Phương pháp hit-testing
+
+Hit-test chạy trên **tọa độ world**, nên luôn đúng sau Pan và Zoom:
+
+1. Đổi điểm chạm sang world: `world = (screen - offset) / scale`.
+2. Nếu điểm nằm **trong** `Rect` của một ghế thì chọn ghế đó.
+3. Nếu không trúng ghế nào nhưng nằm trong vùng đệm (`slop`) quanh một hay nhiều ghế thì chọn ghế có **tâm gần nhất** (xử lý chạm sát biên hoặc giữa hai ghế).
+4. Còn lại (lối đi, khoảng cách giữa các khu, ngoài sơ đồ): không làm gì, không đổi trạng thái.
+
+Vùng đệm là 6px **màn hình**, đổi sang world bằng `6 / scale` (zoom nhỏ thì vùng đệm world lớn hơn, vẫn dễ chạm) và bị chặn trên bởi khoảng cách giữa hai ghế để không chạm nhầm ghế xa. `SeatHitTester` và `ViewTransform` là hàm thuần Dart, không phụ thuộc Widget, nên kiểm thử được bằng unit test.
+
+## 7. Quản lý trạng thái
+
+- `SeatingController` (`ChangeNotifier`): nguồn dữ liệu duy nhất cho Canvas, bộ lọc và Bottom Sheet (ghế, trạng thái chọn, tổng tiền, danh sách mục, bộ lọc).
+- `MapViewController` (`ChangeNotifier` + `AnimationController`): góc nhìn (scale, offset), Reset View và các animation định vị. Không biết gì về ghế.
+- Không dùng package quản lý trạng thái nào thêm.
+- **Giữ trạng thái khi xoay màn hình:** các controller, `TextEditingController` của ô tìm kiếm và cờ mở/đóng Bottom Sheet đều nằm trong `State` của `BookingScreen` (tạo một lần ở `initState`, không tạo trong `build()`). Khi xoay, `MapViewController.updateViewport` giữ điểm đang ở giữa và mức zoom tương đối.
+- **Bộ lọc và lựa chọn:** lọc không bao giờ đổi trạng thái chọn. Ghế đang chọn bị mờ vẫn nằm trong Bottom Sheet và vẫn bỏ chọn được; ghế bị mờ không chọn thêm được. Ghế Couple khớp bộ lọc theo cặp.
+
+## 8. Tối ưu hiệu năng
+
+- `Paint`, `Path`, `RRect`, `TextPainter` được tạo **một lần** (khi khởi tạo painter); không tạo mới trong `paint()`.
+- Hình học vẽ của từng ghế (`SeatShape`) tính một lần; `SeatRenderer` dùng bảng style dựng sẵn theo (loại ghế, trạng thái).
+- **Chỉ vẽ ghế nằm trong vùng nhìn thấy** (culling theo `visibleWorldRect`).
+- Painter dùng `repaint: Listenable.merge([...])`: chỉ vẽ lại khi dữ liệu hoặc góc nhìn đổi, không rebuild widget cây.
+- Làm mờ ghế bằng tham số độ trong suốt của màu, không dùng `saveLayer`.
+- Chọn ghế không làm Canvas đổi kích thước (Bottom Sheet thu gọn có chiều cao cố định, thanh tìm kiếm cao cố định; chip điều kiện đặt chồng lên Canvas).
+- Một Canvas duy nhất cho 180 ghế; không có widget riêng cho từng ghế.
+
+## 9. Kiểm thử
+
+`flutter test`: **109 test pass** (kết quả chạy trên máy cá nhân ngày 27/11/2026), gồm:
+
+- Dữ liệu: đúng 180 ghế, id duy nhất, số ghế theo loại, mỗi cặp Couple liền kề.
+- Hình học: 180 `Rect` không chồng nhau, thẳng hàng/cột, lối đi rộng hơn khoảng cách thường.
+- `ViewTransform`: screen <-> world nghịch đảo của nhau; zoom giữ nguyên điểm dưới tiêu điểm; giới hạn scale và pan.
+- Hit-test: cả 180 ghế ở nhiều mức Pan/Zoom, chạm sát biên và khe giữa hai ghế.
+- Widget: tap qua cả đường gesture thật (Pan, Pinch hai ngón, lăn chuột), Reset View giữ ghế và bộ lọc, xoay màn hình giữ trạng thái, Bottom Sheet đồng bộ hai chiều, tìm kiếm/lọc/xóa lọc/không có kết quả.
+
+## 10. Nhật ký sử dụng AI Agent
+
+Chi tiết từng milestone (nhiệm vụ giao, phần mã được sinh, lỗi của AI, cách tôi kiểm tra và điều chỉnh) nằm ở [`docs/AI_LOG.md`](docs/AI_LOG.md). Tóm tắt:
+
+| Công cụ | Vai trò |
 |---|---|
-| `model_comparison.csv` | Bảng so sánh Accuracy/Precision/Recall/F1 giữa 2 mô hình |
-| `baseline_confusion_matrix.png` | Confusion matrix — CNN Baseline |
-| `mobilenetv2_confusion_matrix.png` | Confusion matrix — MobileNetV2 |
-| `learning_curves.png` | Biểu đồ loss & accuracy theo epoch của cả 2 mô hình |
-| `classification_report_baseline.txt` | Precision/Recall/F1 chi tiết từng lớp — CNN Baseline |
-| `classification_report_mobilenetv2.txt` | Precision/Recall/F1 chi tiết từng lớp — MobileNetV2 |
-| `class_distribution.png` | Biểu đồ phân phối số lượng ảnh theo từng họ malware |
-| `results_for_report.zip` | Gói toàn bộ các file trên, tải trực tiếp về máy |
+| Claude (Anthropic) | Viết mã nguồn và test theo từng milestone, giải thích mã, sửa lỗi dựa trên log tôi dán lại |
+| GPT (OpenAI) | Đọc đề, so sánh các đề tài, hỗ trợ viết prompt giao việc |
 
-Model đã huấn luyện (định dạng `.keras`) được lưu tại `/content/models/`:
-- `baseline_cnn_best.keras`
-- `mobilenetv2_best.keras`
+Cách làm việc: tôi giao từng milestone một, tự chạy `flutter analyze`, `flutter test` và chạy thử ứng dụng, rồi dán kết quả (kể cả lỗi) cho AI để sửa. AI không có Flutter SDK trong môi trường của nó nên không tự chạy được mã; mọi kết quả kiểm thử trong tài liệu này là do tôi chạy trên máy của mình.
 
-## Project Structure
+Một số lỗi của AI được phát hiện qua kiểm thử: file test đầu tiên không biên dịch được (nhầm kiểu `Size` với `Offset`); test hit-test dùng lại tọa độ cũ nên chạm nhầm khi khung Canvas đổi kích thước; Bottom Sheet tràn 2px do viền và chữ bị xuống dòng ở panel ngang. Cả ba đã được sửa và có test bảo vệ.
 
-```
-source/
-│
-├── README.md                              # File này
-├── notebooks.txt                          # Link Colab public
-├── requirements.txt                       # Danh sách thư viện cần cài
-├── malware_classification_malimg.ipynb    # Notebook chính (19 section)
-│
-├── outputs/                                # (sinh ra sau khi chạy notebook)
-│   ├── model_comparison.csv
-│   ├── baseline_confusion_matrix.png
-│   ├── mobilenetv2_confusion_matrix.png
-│   ├── learning_curves.png
-│   ├── classification_report_baseline.txt
-│   ├── classification_report_mobilenetv2.txt
-│   └── class_distribution.png
-│
-└── models/                                 # (sinh ra sau khi chạy notebook)
-    ├── baseline_cnn_best.keras
-    └── mobilenetv2_best.keras
-```
+## 11. Hạn chế đã biết
 
-## Ghi chú kỹ thuật
-
-Các quyết định kỹ thuật dưới đây được áp dụng dựa trên review kỹ thuật trước
-khi lập trình, nhằm đảm bảo notebook chạy đúng và ổn định trên Google Colab:
-
-- **Xử lý mất cân bằng lớp:** dùng `class_weight` (tính bằng
-  `sklearn.utils.class_weight.compute_class_weight`) khi huấn luyện cả 2 mô
-  hình, thay vì chỉ đo lường vấn đề ở bước evaluation.
-- **Tương thích input cho MobileNetV2:** dùng `color_mode='rgb'` khi đọc ảnh
-  gốc grayscale — TensorFlow tự động nhân bản 1 kênh thành 3 kênh, tránh lỗi
-  shape mismatch.
-- **`tf.data` thay cho `ImageDataGenerator`:** vì `ImageDataGenerator` là API
-  cũ đã deprecated trong các phiên bản Keras hiện hành.
-- **Định dạng lưu model `.keras`** thay vì `.h5` (định dạng cũ, không còn
-  được khuyến nghị).
-- **Không dùng Random Flip** trong augmentation, vì ảnh byte mã hóa thứ tự
-  byte liền kề theo hàng — lật ảnh có thể phá vỡ pattern cục bộ quan trọng
-  hơn là giúp ích cho việc tổng quát hóa.
-- **Validate dữ liệu** trước khi chia tập train/val/test, loại bỏ file lỗi
-  hoặc không đọc được, tránh crash giữa chừng khi training trên Colab.
-- **Đọc dataset từ Google Drive thay vì Kaggle API:** tránh phụ thuộc vào
-  tình trạng hoạt động của các mirror công khai trên Kaggle (dự án từng gặp
-  lỗi 403 và vô tình dùng nhầm một bản dataset rút gọn chỉ ~935 ảnh khi dùng
-  mirror thay thế).
-- **Kiểm tra tính đầy đủ của dataset:** notebook tự động dừng lại bằng
-  `RuntimeError` nếu phát hiện số lớp khác 25 hoặc tổng số ảnh nhỏ hơn 9.000
-  — đảm bảo không lặp lại sự cố dùng nhầm dataset rút gọn.
-
-## 12. Quyết định thiết kế cần lưu ý
-
-- **Ghế Couple chọn theo cặp (chủ ý):** chọn hoặc bỏ chọn một ghế Couple là chọn hoặc bỏ chọn cả cặp, vì hai ghế là một ghế đôi liền nhau. Đây là hành vi thiết kế, không phải ảnh hưởng ngoài ý muốn lên ghế khác.
-- **K15 và L15** là ghế Standard đơn nằm ở cuối hai hàng Couple, nên lọc "Standard" sẽ sáng cả hai ghế này.
-- **Lọc theo trạng thái "Còn trống" rồi chọn ghế:** ghế vừa chọn không còn "Còn trống" nên bị làm mờ, nhưng vẫn được giữ, vẫn nằm trong Bottom Sheet và vẫn bỏ chọn được.
+- Chưa kiểm thử Pinch-to-Zoom bằng cảm ứng **thật** trên điện thoại hoặc emulator; hiện đã kiểm thử bằng test mô phỏng hai ngón và bằng chuột/trackpad trên Chrome.
+- Cảnh báo `deprecated_member_use` của `package:flutter/material.dart` (mức info) do phiên bản Flutter mới, không phải lỗi.
+- Dữ liệu ghế là giả lập; chưa có luồng thanh toán hay lưu vé.
