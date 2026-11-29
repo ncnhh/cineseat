@@ -2,9 +2,9 @@
 
 Bài thi giữa kỳ môn **Phát triển phần mềm cho thiết bị di động**, đề tài 2: *Sơ đồ phòng chiếu rạp phim*.
 
-- Sinh viên: Nguyễn Đắc Nhật, MSSV: `[điền MSSV]`, lớp: `[điền lớp]`
+- Sinh viên: Nguyễn Đắc Nhất, MSSV: 24120011, lớp: 24TN
 - Repository: https://github.com/ncnhh/cineseat
-- Video minh họa: `https://LINK_CUA_BAN`
+- Video minh họa: https://drive.google.com/file/d/1TAAfyC4zZUR9BDbzAYPwzoDNZ-AReYTc/view?usp=sharing
 
 ## 1. Mô tả đề tài
 
